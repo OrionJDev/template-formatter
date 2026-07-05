@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Template Formatter — build any copy-paste template</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; min-height:100vh; font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(circle at 50% 0%,#16202e 0%,#0a0e14 60%,#05070a 100%);
+    color:#e8edf4; display:flex; flex-direction:column; align-items:center; padding:20px 14px 48px; }
+  h1 { font-size:1.15rem; font-weight:600; letter-spacing:.03em; color:#cfe0ff; margin:4px 0 4px; text-align:center; }
+  .sub { color:#7d8ba0; font-size:.8rem; margin-bottom:18px; text-align:center; max-width:440px; }
+  .wrap { width:100%; max-width:480px; }
+  .card { background:#10161f; border:1px solid #223047; border-radius:18px; padding:18px; box-shadow:0 8px 40px rgba(0,0,0,.5); margin-bottom:14px; }
+  label { display:block; font-size:.68rem; text-transform:uppercase; letter-spacing:.1em; color:#6f8199; margin:0 0 6px; }
+  textarea, input { width:100%; background:#0a0f16; border:1px solid #2b3b54; border-radius:10px;
+    color:#fff; padding:12px 14px; font-size:1rem; font-family:inherit; outline:none; transition:border-color .15s; }
+  textarea { min-height:120px; font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:.9rem; line-height:1.5; resize:vertical; }
+  textarea:focus, input:focus { border-color:#4d8bff; }
+  .fieldrow { margin-bottom:10px; }
+  .fieldrow label { color:#7fd7ff; }
+  pre { background:#060a10; border:1px solid #223047; border-radius:12px; padding:16px; margin:0;
+    white-space:pre-wrap; word-break:break-word; font-size:.9rem; line-height:1.5; color:#cdd7e4; min-height:40px;
+    font-family:ui-monospace,"SF Mono",Menlo,monospace; }
+  button.copy { width:100%; margin-top:14px; padding:16px; font-size:1.05rem; font-weight:700; letter-spacing:.04em;
+    border:none; border-radius:12px; cursor:pointer; background:linear-gradient(180deg,#3d7bff,#2b5fd6); color:#fff; transition:transform .08s,background .2s; }
+  button.copy:active { transform:scale(.98); }
+  button.copy.copied { background:linear-gradient(180deg,#28c46a,#1ea259); }
+  .mini { font-size:.7rem; color:#5f6f85; margin-top:8px; line-height:1.5; }
+  .mini code { background:#0a0f16; padding:1px 5px; border-radius:4px; color:#7fd7ff; }
+  .section-title { font-size:.68rem; text-transform:uppercase; letter-spacing:.1em; color:#6f8199; margin-bottom:10px; }
+  #saveNote { text-align:center; color:#5f6f85; font-size:.72rem; margin-top:6px; }
+</style>
+</head>
+<body>
+  <h1>Template Formatter</h1>
+  <div class="sub">Write any template once with <code style="color:#7fd7ff">{fields}</code>. It builds fill-in boxes and a Copy button. Your template saves on this device.</div>
+  <div class="wrap">
+
+    <div class="card">
+      <div class="section-title">1 · Your template</div>
+      <label for="tpl">Use {curly braces} for anything you'll fill in</label>
+      <textarea id="tpl" spellcheck="false"></textarea>
+      <div class="mini">Example: <code>Ticket #{number} — {status}</code> creates two boxes: number &amp; status.</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">2 · Fill in</div>
+      <div id="fields"></div>
+      <div id="nofields" class="mini">Add {fields} to your template above and boxes appear here.</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">3 · Result</div>
+      <pre id="out"></pre>
+      <button class="copy" id="copy">Copy</button>
+      <div id="saveNote">Template auto-saved on this device.</div>
+    </div>
+
+  </div>
+<script>
+  const tpl=document.getElementById('tpl'), fieldsBox=document.getElementById('fields'),
+        noFields=document.getElementById('nofields'), out=document.getElementById('out'),
+        copyBtn=document.getElementById('copy');
+  const KEY='template-formatter-tpl';
+  const DEFAULT=`Ticket #{number} — {status}\n\nReported by: {name}\nDetails: {details}`;
+  tpl.value = localStorage.getItem(KEY) || DEFAULT;
+  let values={};
+
+  function getFieldNames(t){
+    const names=[]; const re=/\{([^}]+)\}/g; let m;
+    while((m=re.exec(t))!==null){ const n=m[1].trim(); if(n && !names.includes(n)) names.push(n); }
+    return names;
+  }
+  function buildFields(){
+    const names=getFieldNames(tpl.value);
+    noFields.style.display = names.length? 'none':'block';
+    fieldsBox.innerHTML='';
+    names.forEach(n=>{
+      const wrap=document.createElement('div'); wrap.className='fieldrow';
+      const lab=document.createElement('label'); lab.textContent=n; lab.setAttribute('for','f_'+n);
+      const inp=document.createElement('input'); inp.id='f_'+n; inp.autocomplete='off';
+      inp.value = values[n]||''; inp.placeholder=n;
+      inp.addEventListener('input',()=>{ values[n]=inp.value; render(); });
+      wrap.appendChild(lab); wrap.appendChild(inp); fieldsBox.appendChild(wrap);
+    });
+  }
+  function build(){
+    return tpl.value.replace(/\{([^}]+)\}/g,(_,n)=>{ const v=values[n.trim()]; return (v===undefined)?'':v; });
+  }
+  function render(){ out.textContent = build(); }
+  tpl.addEventListener('input',()=>{ localStorage.setItem(KEY,tpl.value); buildFields(); render(); });
+  copyBtn.addEventListener('click',()=>{
+    const text=build();
+    const done=()=>{ copyBtn.textContent='Copied ✓'; copyBtn.classList.add('copied'); setTimeout(()=>{copyBtn.textContent='Copy';copyBtn.classList.remove('copied');},1400); };
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(()=>fb(text,done)); } else fb(text,done);
+  });
+  function fb(text,done){ const t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.focus(); t.select(); try{document.execCommand('copy');}catch(e){} document.body.removeChild(t); done(); }
+  buildFields(); render();
+</script>
+</body>
+</html>
